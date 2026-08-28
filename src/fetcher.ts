@@ -31,15 +31,19 @@ export class Fetcher {
 
     public async fetchReleases(): Promise<ReleaseDetails | string> {
         try {
+            const headers: Record<string, string> = {
+                Accept: 'application/vnd.github+json',
+            };
+            if (process.env.TOKEN) {
+                headers.Authorization = `bearer ${process.env.TOKEN}`;
+            }
+
             const apiResponse = await axios({
                 url: `https://api.github.com/repos/${encodeURIComponent(
                     this.owner
                 )}/${encodeURIComponent(this.repo)}/releases`,
                 method: 'GET',
-                headers: {
-                    Authorization: `bearer ${process.env.TOKEN}`,
-                    Accept: 'application/vnd.github+json',
-                },
+                headers,
             });
 
             const releases: ReleaseApiResponse[] = apiResponse.data;
