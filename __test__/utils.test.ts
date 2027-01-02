@@ -30,6 +30,8 @@ describe('Utilities Test', () => {
             request(app)
                 .get('/graph?owner=cli&repo=cli')
                 .expect('Content-Type', 'image/svg+xml; charset=utf-8')
+                .expect('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
+                .expect('X-Content-Type-Options', 'nosniff')
                 .expect(200, done);
         });
     });
@@ -42,7 +44,9 @@ describe('Utilities Test', () => {
                 .get('/graph?owner=&repo=')
                 .expect('Content-Type', 'image/svg+xml; charset=utf-8')
                 .expect('Cache-Control', 'no-store, max-age=0')
-                .expect(200, done);
+                .expect('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
+                .expect('X-Content-Type-Options', 'nosniff')
+                .expect(400, done);
         });
     });
 
