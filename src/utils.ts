@@ -4,6 +4,15 @@ import { invalidUserSvg } from './svgs';
 import { selectColors } from './styles/themes';
 import { QueryOption, ParsedQs, ReleaseDetails } from './interfaces/interface';
 import { estimateQuarterlyDownloads } from './quarterlyEstimator';
+import { parseHexColor, setSvgHeaders } from './validation';
+
+const parseClampedNumber = (value: unknown, min: number, max: number, fallback: number): number => {
+    if (value === undefined || value === null || String(value).trim() === '') {
+        return fallback;
+    }
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? Math.min(Math.max(parsed, min), max) : fallback;
+};
 
 export class Utilities {
     public owner: string;
@@ -14,31 +23,27 @@ export class Utilities {
     }
 
     private getColors() {
-        const theme = this.queryString.theme || 'default';
+        const theme =
+            typeof this.queryString.theme === 'string' && this.queryString.theme.length > 0
+                ? this.queryString.theme
+                : 'default';
+        const themeColors = selectColors(theme);
+        const validColor = parseHexColor(this.queryString.color);
+        const validTitleColor = parseHexColor(this.queryString.title_color);
+        const validBorderColor = parseHexColor(this.queryString.border_color);
+
         return {
-            areaColor: this.queryString.area_color
-                ? this.queryString.area_color
-                : selectColors(theme).areaColor,
-            bgColor: this.queryString.bg_color
-                ? this.queryString.bg_color
-                : selectColors(theme).bgColor,
-            borderColor: this.queryString.border_color
-                ? this.queryString.border_color
-                : String(this.queryString.hide_border) === 'true'
-                  ? '0000' // transparent
-                  : selectColors(theme).borderColor,
-            color: this.queryString.color ? this.queryString.color : selectColors(theme).color,
-            titleColor: this.queryString.title_color
-                ? this.queryString.title_color
-                : this.queryString.color
-                  ? this.queryString.color
-                  : selectColors(theme).titleColor,
-            lineColor: this.queryString.line
-                ? this.queryString.line
-                : selectColors(theme).lineColor,
-            pointColor: this.queryString.point
-                ? this.queryString.point
-                : selectColors(theme).pointColor,
+            areaColor: parseHexColor(this.queryString.area_color) ?? themeColors.areaColor,
+            bgColor: parseHexColor(this.queryString.bg_color) ?? themeColors.bgColor,
+            borderColor:
+                validBorderColor ??
+                (String(this.queryString.hide_border) === 'true'
+                    ? '0000' // transparent
+                    : themeColors.borderColor),
+            color: validColor ?? themeColors.color,
+            titleColor: validTitleColor ?? validColor ?? themeColors.titleColor,
+            lineColor: parseHexColor(this.queryString.line) ?? themeColors.lineColor,
+            pointColor: parseHexColor(this.queryString.point) ?? themeColors.pointColor,
         };
     }
 
@@ -55,14 +60,10 @@ export class Utilities {
             owner: this.owner,
             repo: this.repo,
             hide_title: String(this.queryString.hide_title) === 'true',
-            radius: this.queryString.radius
-                ? Math.min(Math.max(this.queryString.radius, 0), 16)
-                : 0, // Border radius in range [0, 16]
+            radius: parseClampedNumber(this.queryString.radius, 0, 16, 0), // Border radius in range [0, 16]
             colors: colors,
             area: area,
-            height: this.queryString.height
-                ? Math.min(Math.max(this.queryString.height, 200), 600)
-                : 420, // Custom height implementation from range [200, 600], if not specified use default value - 420
+            height: parseClampedNumber(this.queryString.height, 200, 600, 420), // Custom height implementation from range [200, 600], if not specified use default value - 420
             grid: this.queryString.grid === 'false' ? false : true,
         };
 
@@ -100,7 +101,7 @@ export class Utilities {
                 fetchReleaseData.releases,
                 undefined,
                 from,
-                to
+                to,
             );
             const getChart = await graph.buildGraph(quarterlyData, fetchReleaseData.releases);
             return {
@@ -118,7 +119,6 @@ export class Utilities {
     }
 
     public setHttpHeader(res: Response, directivesAndAge: string): void {
-        res.setHeader('Cache-Control', `${directivesAndAge}`);
-        res.set('Content-Type', 'image/svg+xml');
+        setSvgHeaders(res, directivesAndAge);
     }
 }
